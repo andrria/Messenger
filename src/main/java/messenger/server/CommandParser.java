@@ -1,11 +1,8 @@
 package messenger.server;
-
 import messenger.exception.InvalidCommandException;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
-
 public class CommandParser {
     public Command parse(String input) throws InvalidCommandException {
         if (input == null || input.trim().isEmpty()) {

@@ -106,4 +106,16 @@ public class CommandParserTest {
     public void testPrivateMessageWithoutText() {
         assertThrows(InvalidCommandException.class, () -> parser.parse("W saba"));
     }
+    @Test
+    public void testLowercaseLogin() throws Exception {
+        Command command = parser.parse("login andria 1234");
+        assertEquals("LOGIN", command.getName());
+        assertEquals("andria", command.getArg(0));
+        assertEquals("1234", command.getArg(1));
+    }
+    @Test
+    public void testTooManyArguments() {
+        assertThrows(InvalidCommandException.class, () -> parser.parse("LOGIN andria 1234 blala"));
+    }
+
 }
