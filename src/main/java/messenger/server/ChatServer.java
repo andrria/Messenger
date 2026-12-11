@@ -10,6 +10,8 @@ import java.net.Socket;
 public class ChatServer {
     private int port;
     private Database db;
+    private ServerSocket serverSocket;
+    private boolean running = true;
 
     public ChatServer(int port, Database db){
         this.port = port;
@@ -20,15 +22,24 @@ public class ChatServer {
         UserDao users = new UserDao(db);
         RoomDao rooms = new RoomDao(db);
         ChatService chat = new ChatService();
-        try (ServerSocket serverSocket = new ServerSocket(port)) {
-            System.out.println("Server started on port " + port);
-            while(true){
+        serverSocket = new ServerSocket(port);
+        System.out.println("Server started on port " + port);
+        while(running){
+            try{
                 Socket socket = serverSocket.accept();
                 ClientHandler clientHandler = new ClientHandler(socket, chat, users,
                         rooms, messages);
                 Thread thread = new Thread(clientHandler);
                 thread.start();
+            } catch (IOException e){
+                //
             }
+        }
+    }
+    public void stop() throws IOException{
+        running = false;
+        if (serverSocket != null) {
+            serverSocket.close();
         }
     }
     public static void main(String[] args) {

@@ -77,6 +77,15 @@ public class ClientHandler implements Runnable, Recipient {
                         case "QUIT":
                             handleQuit();
                             break;
+                        case "JOIN":
+                            handleJoin(command);
+                            break;
+                        case "ROOMS":
+                            handleRooms();
+                            break;
+                        case "W":
+                            handleWhisper(command);
+                            break;
                         default:
                             break;
                     }
@@ -88,14 +97,14 @@ public class ClientHandler implements Runnable, Recipient {
                 }
             }
         } catch (IOException e) {
-            System.out.println(e.getMessage());
+            //
         }
         finally {
             logout();
             try {
                 socket.close();
             } catch (IOException e) {
-                System.out.println(e.getMessage());
+                //
             }
         }
     }
@@ -220,6 +229,66 @@ public class ClientHandler implements Runnable, Recipient {
             }
             send("OK Online: " + online);
         }
+    }
+    private void handleJoin(Command command) throws SQLException {
+        String roomName = command.getArg(0).toLowerCase();
+        if (!roomName.matches("[A-Za-z0-9-]{2,30}")) {
+            send("ERROR Room name must be length of 3-30, be letters, digits or -");
+            return;
+        }
+        if (currentRoom.getName().equals(roomName)) {
+            send("ERROR You are already in " + roomName);
+            return;
+        }
+        Room newRoom = rooms.findOrCreate(roomName);
+
+        chat.broadcastToRoom(currentRoom.getName(),
+                "INFO " + user.getUsername() + " left " + currentRoom.getName(), user.getUsername());
+
+        currentRoom = newRoom;
+        send("OK You are now in " + roomName);
+        List<Message> history = messages.findLastInRoom(currentRoom.getId(), 20);
+        for(Message message : history) {
+            send("MSG " + message.format());
+        }
+        chat.broadcastToRoom(roomName,
+                "INFO " + user.getUsername() + " joined " + roomName, user.getUsername());
+    }
+    private void handleRooms() throws SQLException {
+        List<Room> Rooms = rooms.findAll();
+        String roomNames = "";
+        for(int i = 0; i<Rooms.size(); i++) {
+            roomNames += Rooms.get(i).getName();
+            if(i < Rooms.size()-1){
+                roomNames+= ", ";
+            }
+        }
+        send("OK Rooms: " + roomNames);
+    }
+    private void handleWhisper(Command command) throws SQLException {
+        String receiverName = command.getArg(0);
+        String message = command.getArg(1);
+        if (receiverName.equalsIgnoreCase(user.getUsername())) {
+            send("ERROR You cannot message yourself");
+            return;
+        }
+        User receiver = users.findByUsername(receiverName);
+        if(receiver == null) {
+            send("ERROR User " + receiverName + " not found");
+            return;
+        }
+        if(!chat.isOnline(receiverName)){
+            send("ERROR " + receiverName + " is not online");
+            return;
+        }
+        if(message.length() > 500) {
+            send("ERROR Message is too long (max 500)");
+            return;
+        }
+        Message message1 = messages.savePrivateMessage(user.getId(), receiver.getId(),
+                message);
+        chat.sendPrivate(receiverName, "PRIVATE " + message1.format());
+        send("OK Sent to " + receiverName);
     }
     private void handleQuit() {
         send("OK Bye!");
